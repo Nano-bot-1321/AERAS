@@ -1,0 +1,17 @@
+version: '3.8'
+
+services:
+  aeras:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: aeras_emergency_system
+    ports:
+      - "8000:8000"
+      - "8501:8501"
+    environment:
+      - LLM_MODE=mock
+      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
+    volumes:
+      - ./aeras.db:/app/aeras.db
+    restart: unless-stopped

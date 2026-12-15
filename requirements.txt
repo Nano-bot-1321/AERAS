@@ -1,0 +1,15 @@
+streamlit
+fastapi
+uvicorn
+python-dotenv
+sqlalchemy
+pandas
+numpy
+scipy
+geopy
+requests
+google-generativeai
+streamlit-folium
+psycopg2-binary
+supabase
+PyJWT

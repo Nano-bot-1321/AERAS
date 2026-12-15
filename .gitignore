@@ -1,0 +1,8 @@
+.venv/
+.venv-broken/
+__pycache__/
+*.py[cod]
+.env
+aeras.db
+*.db
+*.log
