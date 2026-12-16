@@ -1,4 +1,6 @@
 import os
+import json
+from pathlib import Path
 import streamlit as st
 import folium
 from streamlit_folium import st_folium
@@ -27,12 +29,19 @@ from database.db import (
     add_resource,
     get_dashboard_stats,
     ensure_local_resources_near,
-    get_db_backend_info
+    get_db_backend_info,
+    test_supabase_connection,
+    update_user_credentials
 )
 from backend.priority import calculate_priority
 from backend.llm import analyze_emergency
 from backend.allocation import allocate_resources, allocate_concurrent_emergencies
 from backend.benchmark import run_full_benchmark_and_calibration
+from backend.dataset import (
+    generate_synthetic_dataset,
+    build_supabase_seed_sql,
+    seed_synthetic_dataset_to_db,
+)
 from backend.distance import calculate_distance
 from backend.assistant import chat_with_assistant
 from backend.location import (
@@ -46,18 +55,39 @@ from backend.location import (
 
 # Optional quick location shortcuts (AERAS supports ANY location worldwide via live detection)
 PRESET_LOCATIONS = {
+    "Chennai, Tamil Nadu": {"lat": 13.0827, "lon": 80.2707},
     "Tambaram, Chennai": {"lat": 12.9250, "lon": 80.1000},
-    "Chromepet, Chennai": {"lat": 12.9516, "lon": 80.1462},
-    "Pallavaram, Chennai": {"lat": 12.9675, "lon": 80.1491},
-    "Mudichur, Chennai": {"lat": 12.9100, "lon": 80.0800},
-    "Guindy, Chennai": {"lat": 13.0067, "lon": 80.2026},
-    "Velachery, Chennai": {"lat": 12.9815, "lon": 80.2180},
     "Coimbatore, Tamil Nadu": {"lat": 11.0168, "lon": 76.9558},
     "Madurai, Tamil Nadu": {"lat": 9.9252, "lon": 78.1198},
+    "Tiruchirappalli, Tamil Nadu": {"lat": 10.7905, "lon": 78.7047},
     "Bengaluru, Karnataka": {"lat": 12.9716, "lon": 77.5946},
+    "Mysuru, Karnataka": {"lat": 12.2958, "lon": 76.6394},
+    "Hyderabad, Telangana": {"lat": 17.3850, "lon": 78.4867},
+    "Visakhapatnam, Andhra Pradesh": {"lat": 17.6868, "lon": 83.2185},
+    "Kochi, Kerala": {"lat": 9.9312, "lon": 76.2673},
+    "Thiruvananthapuram, Kerala": {"lat": 8.5241, "lon": 76.9366},
     "Mumbai, Maharashtra": {"lat": 19.0760, "lon": 72.8777},
+    "Pune, Maharashtra": {"lat": 18.5204, "lon": 73.8567},
+    "Nagpur, Maharashtra": {"lat": 21.1458, "lon": 79.0882},
+    "Ahmedabad, Gujarat": {"lat": 23.0225, "lon": 72.5714},
+    "Surat, Gujarat": {"lat": 21.1702, "lon": 72.8311},
+    "Panaji, Goa": {"lat": 15.4909, "lon": 73.8278},
     "New Delhi, India": {"lat": 28.6139, "lon": 77.2090},
-    "Custom Location": {"lat": 12.9250, "lon": 80.1000}
+    "Jaipur, Rajasthan": {"lat": 26.9124, "lon": 75.7873},
+    "Lucknow, Uttar Pradesh": {"lat": 26.8467, "lon": 80.9462},
+    "Varanasi, Uttar Pradesh": {"lat": 25.3176, "lon": 82.9739},
+    "Chandigarh, Punjab": {"lat": 30.7333, "lon": 76.7794},
+    "Dehradun, Uttarakhand": {"lat": 30.3165, "lon": 78.0322},
+    "Srinagar, Jammu & Kashmir": {"lat": 34.0837, "lon": 74.7973},
+    "Bhopal, Madhya Pradesh": {"lat": 23.2599, "lon": 77.4126},
+    "Indore, Madhya Pradesh": {"lat": 22.7196, "lon": 75.8577},
+    "Raipur, Chhattisgarh": {"lat": 21.2514, "lon": 81.6296},
+    "Patna, Bihar": {"lat": 25.5941, "lon": 85.1376},
+    "Ranchi, Jharkhand": {"lat": 23.3441, "lon": 85.3096},
+    "Kolkata, West Bengal": {"lat": 22.5726, "lon": 88.3639},
+    "Bhubaneswar, Odisha": {"lat": 20.2961, "lon": 85.8245},
+    "Guwahati, Assam": {"lat": 26.1445, "lon": 91.7362},
+    "Custom Location": {"lat": 20.5937, "lon": 78.9629}
 }
 
 
@@ -474,16 +504,34 @@ section[data-testid="stSidebar"] .stRadio > div > label:hover {
 }
 
 /* ═══════════════ WIDGET OVERRIDES ═══════════════ */
+[data-testid="stWidgetLabel"] p,
+.stTextInput label, .stNumberInput label, .stTextArea label,
+.stSelectbox label, .stSlider label, .stCheckbox label, .stRadio label {
+    color: #e2e8f0 !important;
+    font-weight: 600 !important;
+}
+
 .stTextInput input, .stNumberInput input, .stTextArea textarea {
-    background: rgba(15, 23, 42, 0.6) !important;
-    border: 1px solid rgba(148, 163, 184, 0.1) !important;
+    background: rgba(15, 23, 42, 0.88) !important;
+    border: 1px solid rgba(148, 163, 184, 0.22) !important;
     border-radius: 10px !important;
-    color: #f1f5f9 !important;
+    color: #f8fafc !important;
     font-family: 'Inter', sans-serif !important;
 }
+.stTextInput input::placeholder, .stTextArea textarea::placeholder {
+    color: #94a3b8 !important;
+    opacity: 1 !important;
+}
 .stTextInput input:focus, .stNumberInput input:focus, .stTextArea textarea:focus {
-    border-color: rgba(6, 182, 212, 0.4) !important;
-    box-shadow: 0 0 0 3px rgba(6, 182, 212, 0.08) !important;
+    border-color: rgba(6, 182, 212, 0.6) !important;
+    box-shadow: 0 0 0 3px rgba(6, 182, 212, 0.14) !important;
+}
+
+[data-testid="stForm"] {
+    background: rgba(15, 23, 42, 0.45) !important;
+    border: 1px solid rgba(148, 163, 184, 0.15) !important;
+    border-radius: 14px !important;
+    padding: 18px !important;
 }
 
 /* Primary buttons */
@@ -491,6 +539,7 @@ section[data-testid="stSidebar"] .stRadio > div > label:hover {
     background: linear-gradient(135deg, #06b6d4, #0891b2) !important;
     border: none !important;
     border-radius: 10px !important;
+    color: #ffffff !important;
     font-family: 'Inter', sans-serif !important;
     font-weight: 700 !important;
     letter-spacing: 0.3px;
@@ -502,28 +551,31 @@ section[data-testid="stSidebar"] .stRadio > div > label:hover {
     box-shadow: 0 6px 25px rgba(6, 182, 212, 0.35) !important;
 }
 
-/* Secondary buttons */
-.stButton > button:not([kind="primary"]) {
-    background: rgba(15, 23, 42, 0.6) !important;
-    border: 1px solid rgba(148, 163, 184, 0.1) !important;
+/* Secondary buttons (including non-primary form submit buttons) */
+.stButton > button:not([kind="primary"]),
+.stFormSubmitButton > button:not([kind="primary"]) {
+    background: rgba(15, 23, 42, 0.85) !important;
+    border: 1px solid rgba(56, 189, 248, 0.28) !important;
     border-radius: 10px !important;
-    color: #94a3b8 !important;
+    color: #f1f5f9 !important;
     font-family: 'Inter', sans-serif !important;
     font-weight: 600 !important;
     transition: all 0.3s ease !important;
 }
-.stButton > button:not([kind="primary"]):hover {
-    border-color: rgba(6, 182, 212, 0.25) !important;
-    color: #f1f5f9 !important;
-    background: rgba(15, 23, 42, 0.8) !important;
+.stButton > button:not([kind="primary"]):hover,
+.stFormSubmitButton > button:not([kind="primary"]):hover {
+    border-color: rgba(6, 182, 212, 0.55) !important;
+    color: #ffffff !important;
+    background: rgba(30, 41, 59, 0.95) !important;
 }
 
 /* Alert overrides */
 .stAlert {
-    background: rgba(15, 23, 42, 0.5) !important;
+    background: rgba(15, 23, 42, 0.7) !important;
     backdrop-filter: blur(8px) !important;
     border-radius: 12px !important;
-    border: 1px solid rgba(148, 163, 184, 0.06) !important;
+    border: 1px solid rgba(148, 163, 184, 0.14) !important;
+    color: #f1f5f9 !important;
 }
 
 /* Dataframe styling */
@@ -537,14 +589,15 @@ section[data-testid="stSidebar"] .stRadio > div > label:hover {
     gap: 8px;
 }
 .stTabs [data-baseweb="tab"] {
-    background: rgba(15, 23, 42, 0.5) !important;
+    background: rgba(15, 23, 42, 0.7) !important;
     border-radius: 8px !important;
-    color: #94a3b8 !important;
+    color: #cbd5e1 !important;
     font-weight: 600 !important;
+    padding: 8px 14px !important;
 }
 .stTabs [aria-selected="true"] {
-    background: rgba(6, 182, 212, 0.1) !important;
-    color: #06b6d4 !important;
+    background: rgba(6, 182, 212, 0.18) !important;
+    color: #38bdf8 !important;
 }
 
 /* Expander */
@@ -1047,82 +1100,69 @@ def render_floating_assistant(current_user):
 
 
 def render_login_screen():
-    """Render professional login and authentication portal."""
+    """Render clean Login User and Register User portal."""
     st.markdown(COMMAND_CENTER_CSS, unsafe_allow_html=True)
     st.title("🚨 AERAS Emergency Operations Gateway")
     st.subheader("The Integrated Public Safety Dispatch Hub")
-    st.markdown("Please authenticate with your credentials to access the central emergency management and response console.")
+    st.markdown("Sign in with your account or register a new user below.")
 
-    c1, c2 = st.columns([3, 2])
+    _, c1, _ = st.columns([0.6, 2.8, 0.6])
 
     with c1:
-        st.markdown("### 🔑 Account Login")
-        login_tab, register_tab = st.tabs(["Sign In", "Register New User"])
+        st.markdown("### 🔑 Account Access")
+        login_tab, register_tab = st.tabs([
+            "👤 Login User",
+            "📝 Register User",
+        ])
 
         with login_tab:
-            with st.form("login_form"):
-                username_input = st.text_input("Username")
-                password_input = st.text_input("Password", type="password")
+            with st.form("user_login_form"):
+                u_name = st.text_input("Username", placeholder="Enter your username")
+                u_pass = st.text_input("Password", type="password", placeholder="Enter your password")
                 submit_login = st.form_submit_button("Sign In to AERAS", use_container_width=True, type="primary")
 
                 if submit_login:
-                    if not username_input or not password_input:
+                    if not u_name or not u_pass:
                         st.error("Please provide both username and password.")
                     else:
-                        user = authenticate_user(username_input, password_input)
-                        if user:
+                        user = authenticate_user(u_name, u_pass)
+                        if not user:
+                            st.error("Invalid username or password.")
+                        else:
                             st.session_state["authenticated"] = True
                             st.session_state["user"] = user
                             st.success(f"Welcome back, {user['full_name']}!")
                             st.rerun()
-                        else:
-                            st.error("Invalid username or password. Check credentials.")
 
         with register_tab:
+            public_deployment = os.getenv("AERAS_PUBLIC_DEPLOYMENT", "").lower() == "true"
             with st.form("register_form"):
-                new_user = st.text_input("Choose Username")
-                new_full = st.text_input("Full Name")
-                new_pass = st.text_input("Choose Password", type="password")
-                submit_reg = st.form_submit_button("Register Account", use_container_width=True)
+                new_user = st.text_input("Choose Username", placeholder="e.g., citizen_01 or admin_ops")
+                new_full = st.text_input("Full Name", placeholder="e.g., Mukesh Kumar")
+                new_pass = st.text_input("Choose Password", type="password", placeholder="Minimum 4 characters")
+                if public_deployment:
+                    reg_role = "user"
+                    st.caption("Account Role: `User (Citizen)`")
+                else:
+                    role_choice = st.selectbox(
+                        "Account Role",
+                        ["User (Citizen / Field Responder)", "Admin (Command Dispatcher)"],
+                        key="reg_role_select",
+                    )
+                    reg_role = "admin" if role_choice.startswith("Admin") else "user"
+                submit_reg = st.form_submit_button("Register User", use_container_width=True, type="primary")
 
                 if submit_reg:
                     if not new_user or not new_pass:
                         st.error("Username and password are required.")
+                    elif len(new_pass) < 4:
+                        st.error("Password must be at least 4 characters long.")
                     else:
-                        uid = create_user(new_user, new_pass, "user", new_full or new_user)
+                        uid = create_user(new_user, new_pass, reg_role, new_full or new_user)
                         if uid:
-                            st.success("Account created successfully! You can now sign in.")
+                            st.success(f"Account '{new_user.strip().lower()}' ({reg_role}) registered! Switch to '👤 Login User' to sign in.")
                         else:
                             st.error("Username already taken. Please choose another.")
-
-    with c2:
-        public_deployment = os.getenv("AERAS_PUBLIC_DEPLOYMENT", "").lower() == "true"
-        if public_deployment:
-            st.info("Register an account to access the citizen portal. Dispatcher accounts are provisioned separately.")
-        else:
-            st.markdown("### ⚡ Quick Demo Access")
-            st.info("Select one of the pre-configured credentials below for one-click access:")
-
-            if st.button("👑 One-Click Login as Administrator (Dispatcher)", use_container_width=True):
-                user = authenticate_user("admin", "admin123")
-                if user:
-                    st.session_state["authenticated"] = True
-                    st.session_state["user"] = user
-                    st.rerun()
-
-            if st.button("👤 One-Click Login as Citizen / User", use_container_width=True):
-                user = authenticate_user("user", "user123")
-                if user:
-                    st.session_state["authenticated"] = True
-                    st.session_state["user"] = user
-                    st.rerun()
-
-            st.markdown("---")
-            st.markdown("""
-            **Default Demo Credentials:**
-            * **Administrator**: `admin` / `admin123` *(Full Command & Fleet Control)*
-            * **Citizen / Field User**: `user` / `user123` *(SOS Reporting & AI Assistant)*
-            """)
 
 
 def render_command_center_hub(all_emergencies, all_resources, all_assignments, stats):
@@ -1434,6 +1474,30 @@ def run_dashboard():
         st.session_state.pop("main_nav_radio", None)
         st.rerun()
 
+    with st.sidebar.expander("🔑 Change My Credentials"):
+        with st.form("sidebar_change_creds"):
+            sb_cur_pass = st.text_input("Current Password", type="password")
+            sb_new_user = st.text_input("New Username (optional)", value=current_user.get("username", ""))
+            sb_new_pass = st.text_input("New Password", type="password")
+            if st.form_submit_button("Update Credentials", use_container_width=True, type="primary"):
+                if not sb_cur_pass:
+                    st.error("Enter current password.")
+                elif sb_new_pass and len(sb_new_pass) < 4:
+                    st.error("New password must be at least 4 chars.")
+                else:
+                    ok, msg, upd = update_user_credentials(
+                        current_username=current_user["username"],
+                        current_password=sb_cur_pass,
+                        new_username=sb_new_user or None,
+                        new_password=sb_new_pass or None,
+                    )
+                    if ok and upd:
+                        st.session_state["user"] = upd
+                        st.success(msg)
+                        st.rerun()
+                    else:
+                        st.error(msg)
+
     st.sidebar.markdown("---")
 
     # Navigation Setup
@@ -1444,13 +1508,15 @@ def run_dashboard():
             "🚑 Fleet & Assignments",
             "⚠️ SOS Alerts Monitor",
             "📊 Analytics & Incident Response BI",
-            " System Diagnostics"
+            "🧪 System Diagnostics",
+            "🔐 Change Credentials",
         ]
     else:
         nav_options = [
             "🚨 Citizen Emergency SOS",
             "📍 Track Active Emergencies",
-            "🛡️ Emergency Survival Handbook"
+            "🛡️ Emergency Survival Handbook",
+            "🔐 Change Credentials",
         ]
 
     if "nav_override" in st.session_state:
@@ -1487,7 +1553,7 @@ def run_dashboard():
 
     # Shared data
     stats = get_dashboard_stats()
-    all_emergencies = get_emergencies()
+    all_emergencies = get_emergencies(limit=500)
     all_resources = get_resources()
     all_assignments = get_assignments()
 
@@ -1827,10 +1893,31 @@ def run_dashboard():
     elif nav_option == "🚑 Fleet & Assignments":
         st.title("🚑 Emergency Fleet & Resource Assignments")
 
-        st.subheader("Fleet Inventory")
+        st.subheader("Fleet Inventory (All India)")
         if all_resources:
             fleet_df = pd.DataFrame(all_resources)[["id", "resource_name", "resource_type", "location", "latitude", "longitude", "status", "speed", "capacity"]]
-            st.dataframe(fleet_df, use_container_width=True)
+            avail_df = fleet_df[fleet_df["status"] == "AVAILABLE"]
+            disp_df = fleet_df[fleet_df["status"] == "DISPATCHED"]
+
+            f1, f2, f3 = st.columns(3)
+            f1.metric("Total Fleet Units", len(fleet_df))
+            f2.metric("Available Resources", len(avail_df), "Ready for Dispatch")
+            f3.metric("Deployed Units", len(disp_df))
+
+            flt_col1, flt_col2 = st.columns(2)
+            status_filter = flt_col1.selectbox("Filter by Status", ["All Units", "AVAILABLE Only", "DISPATCHED Only"], key="fleet_status_filter")
+            type_options = ["All Types"] + sorted(fleet_df["resource_type"].dropna().unique().tolist())
+            type_filter = flt_col2.selectbox("Filter by Unit Type", type_options, key="fleet_type_filter")
+
+            view_df = fleet_df
+            if status_filter == "AVAILABLE Only":
+                view_df = avail_df
+            elif status_filter == "DISPATCHED Only":
+                view_df = disp_df
+            if type_filter != "All Types":
+                view_df = view_df[view_df["resource_type"] == type_filter]
+
+            st.dataframe(view_df, use_container_width=True)
         else:
             st.write("No resources recorded.")
 
@@ -1937,7 +2024,7 @@ def run_dashboard():
         # KPI Metrics
         m1, m2, m3, m4 = st.columns(4)
         m1.metric("Lifetime Incidents", total_incidents)
-        m2.metric("Resolution Rate", f"{(resolved_count / total_incidents * 100):.1f}%" if total_incidents > 0 else "N/A")
+        m2.metric("Available Resources", available_fleet, f"{available_fleet}/{total_fleet} ready")
         m3.metric("Fleet Utilization", f"{util_rate}%", f"{dispatched_fleet}/{total_fleet} deployed")
         m4.metric("Avg Priority Score", f"{avg_priority}/100")
 
@@ -1945,14 +2032,14 @@ def run_dashboard():
 
         c_col1, c_col2 = st.columns(2)
         with c_col1:
-            st.subheader("🍩 Incidents by Station & Zone")
+            st.subheader("🍩 Incidents by Station & Zone (All India)")
             if all_emergencies:
                 loc_counts = pd.Series([str(e.get("location", "Unknown")).split(",")[0].strip() for e in all_emergencies]).value_counts()
                 st.bar_chart(loc_counts)
             else:
                 station_data = pd.DataFrame({
-                    "Station": ["Station A (Tambaram)", "Station B (Chromepet)", "Station C (Pallavaram)", "Station D (Mudichur)", "Station E (Guindy)", "Station F (Velachery)"],
-                    "Total Incidents": [381, 191, 476, 48, 1739, 171]
+                    "Station": ["Chennai", "Bengaluru", "Mumbai", "New Delhi", "Kolkata", "Hyderabad", "Jaipur", "Guwahati"],
+                    "Total Incidents": [42, 35, 48, 51, 29, 31, 18, 14]
                 }).set_index("Station")
                 st.bar_chart(station_data)
 
@@ -1963,6 +2050,38 @@ def run_dashboard():
                 st.bar_chart(class_counts)
             else:
                 st.info("No priority records available.")
+
+        st.markdown("---")
+        st.subheader("🚑 Available Resources Across India")
+        if all_resources:
+            res_all_df = pd.DataFrame(all_resources)
+            res_all_df["zone"] = res_all_df["location"].astype(str).apply(lambda x: x.split(",")[0].strip() or "Base Station")
+            avail_res_df = res_all_df[res_all_df["status"] == "AVAILABLE"]
+
+            rc1, rc2 = st.columns(2)
+            with rc1:
+                st.markdown("##### 📦 Resource Availability by Unit Type")
+                type_status = res_all_df.groupby(["resource_type", "status"]).size().unstack(fill_value=0)
+                st.bar_chart(type_status)
+
+            with rc2:
+                st.markdown("##### 🗺️ Available Resources by City / Zone")
+                if not avail_res_df.empty:
+                    zone_avail = avail_res_df["zone"].value_counts()
+                    st.bar_chart(zone_avail)
+                else:
+                    st.warning("All units are currently deployed on active emergencies.")
+
+            st.markdown(f"##### ✅ All Available Fleet Resources ({len(avail_res_df)} Units Ready)")
+            if not avail_res_df.empty:
+                st.dataframe(
+                    avail_res_df[["id", "resource_name", "resource_type", "location", "latitude", "longitude", "speed", "capacity", "status"]],
+                    use_container_width=True,
+                )
+            else:
+                st.info("No available resources currently standing by.")
+        else:
+            st.info("No fleet resources registered.")
 
         st.markdown("---")
         # Station / Shift Breakdown Matrix (Matching Image 2 table)
@@ -2170,6 +2289,151 @@ def run_dashboard():
 
             st.subheader("🎛️ Solver Calibration Trials (Priority vs Response Distance)")
             st.dataframe(pd.DataFrame(report["calibration"]["trials"]), use_container_width=True)
+
+        st.markdown("---")
+        st.subheader("🗄️ Supabase Cloud Database Connector & Synthetic Dataset Studio")
+        sb_tab, ds_tab = st.tabs(["🔌 Connect Supabase Database", "🧬 Synthetic Dataset Generator & Loader"])
+
+        with sb_tab:
+            st.info(
+                "1) Open your Supabase Project → **SQL Editor** and run `database/schema_postgres.sql` "
+                "(or `database/seed_supabase_synthetic.sql` to create tables + load synthetic records).\n"
+                "2) Paste your **Project URL** and **API Key** from **Project Settings → API** below."
+            )
+            sb_c1, sb_c2 = st.columns(2)
+            with sb_c1:
+                sb_url_input = st.text_input(
+                    "Supabase Project URL",
+                    value=os.getenv("SUPABASE_URL", ""),
+                    placeholder="https://your-project-id.supabase.co",
+                    key="sb_url_cfg",
+                )
+            with sb_c2:
+                sb_key_input = st.text_input(
+                    "Supabase API Key (Service Role or Anon)",
+                    value=os.getenv("SUPABASE_KEY", ""),
+                    type="password",
+                    placeholder="eyJhbGciOi...",
+                    key="sb_key_cfg",
+                )
+
+            sb_b1, sb_b2 = st.columns(2)
+            if sb_b1.button("🔗 Test & Activate Supabase Connection", use_container_width=True):
+                res_conn = test_supabase_connection(sb_url_input, sb_key_input, activate=True)
+                if res_conn.get("connected"):
+                    seed_resources()
+                    seed_users()
+                    st.success(f"✅ Connected & switched active data layer to **Supabase** (`{res_conn['url']}`)!")
+                else:
+                    st.error("❌ Supabase check failed: " + "; ".join(res_conn.get("errors", ["Unknown error"])))
+
+            if sb_b2.button("💾 Save Supabase Config to .env (Local)", use_container_width=True):
+                if os.getenv("AERAS_PUBLIC_DEPLOYMENT", "").lower() == "true":
+                    st.warning("Disabled in public deployment mode; set SUPABASE_URL and SUPABASE_KEY via environment variables.")
+                elif not sb_url_input.strip() or not sb_key_input.strip():
+                    st.warning("Enter both Supabase URL and API Key before saving.")
+                else:
+                    env_path = Path(__file__).resolve().parent.parent / ".env"
+                    lines = [
+                        f"LLM_MODE={os.getenv('LLM_MODE', 'mock')}",
+                        f"GEMINI_API_KEY={os.getenv('GEMINI_API_KEY', '')}",
+                        "DB_BACKEND=supabase",
+                        f"SUPABASE_URL={sb_url_input.strip()}",
+                        f"SUPABASE_KEY={sb_key_input.strip()}",
+                    ]
+                    env_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+                    test_supabase_connection(sb_url_input, sb_key_input, activate=True)
+                    st.success("Saved `.env` and activated Supabase backend!")
+
+        with ds_tab:
+            dc1, dc2, dc3 = st.columns(3)
+            syn_em_count = dc1.slider("Synthetic Emergencies", min_value=10, max_value=200, value=100, step=10, key="syn_em_n")
+            syn_res_count = dc2.slider("Synthetic Fleet Units", min_value=20, max_value=400, value=150, step=10, key="syn_res_n")
+            syn_seed = dc3.number_input("Random Seed", min_value=1, max_value=99999, value=2026, key="syn_seed_n")
+
+            da1, da2 = st.columns(2)
+            if da1.button("🧬 Generate Synthetic Dataset", type="primary", use_container_width=True):
+                st.session_state["synthetic_dataset"] = generate_synthetic_dataset(
+                    n_emergencies=int(syn_em_count),
+                    n_resources=int(syn_res_count),
+                    seed=int(syn_seed),
+                )
+
+            if da2.button("📥 Load Synthetic Batch into Active DB", use_container_width=True):
+                load_n_em = min(int(syn_em_count), 64)
+                load_n_res = min(int(syn_res_count), 224)
+                seeded = seed_synthetic_dataset_to_db(
+                    n_emergencies=load_n_em,
+                    n_resources=load_n_res,
+                    seed=int(syn_seed),
+                )
+                st.success(
+                    f"Seeded **{seeded['emergencies_inserted']} emergencies**, **{seeded['resources_inserted']} fleet units**, "
+                    f"and **{seeded['assignments_created']} Hungarian dispatches** into `{seeded['backend'].upper()}` in `{seeded['dispatch_total_ms']} ms`!"
+                )
+
+            if "synthetic_dataset" not in st.session_state:
+                st.session_state["synthetic_dataset"] = generate_synthetic_dataset(
+                    n_emergencies=100, n_resources=150, seed=2026
+                )
+
+            ds = st.session_state["synthetic_dataset"]
+            summ = ds["summary"]
+            sm1, sm2, sm3, sm4 = st.columns(4)
+            sm1.metric("Emergencies", summ["total_emergencies"], f"{summ['dispatched_emergencies']} Dispatched")
+            sm2.metric("Fleet Units", summ["total_resources"], "7 Unit Types")
+            sm3.metric("Hungarian Matches", summ["total_assignments"], f"{summ['solver_compute_ms']} ms")
+            sm4.metric("SOS Alerts", summ["total_sos_alerts"], f"Critical: {summ['classification_breakdown'].get('Critical', 0)}")
+
+            dl_c1, dl_c2, dl_c3, dl_c4 = st.columns(4)
+            em_df = pd.DataFrame(ds["emergencies"])
+            res_df = pd.DataFrame(ds["resources"])
+            asg_df = pd.DataFrame(ds["assignments"])
+            dl_c1.download_button("📄 Emergencies CSV", data=em_df.to_csv(index=False), file_name="synthetic_emergencies.csv", mime="text/csv", use_container_width=True)
+            dl_c2.download_button("🚑 Fleet CSV", data=res_df.to_csv(index=False), file_name="synthetic_resources.csv", mime="text/csv", use_container_width=True)
+            dl_c3.download_button("📦 Full Dataset JSON", data=json.dumps(ds, indent=2), file_name="synthetic_aeras_dataset.json", mime="application/json", use_container_width=True)
+            dl_c4.download_button("🗄️ Supabase SQL Seed", data=build_supabase_seed_sql(ds), file_name="seed_supabase_synthetic.sql", mime="text/plain", use_container_width=True)
+
+            st.markdown("##### Synthetic Emergencies Sample")
+            st.dataframe(em_df[["id", "emergency_type", "location", "victim_count", "severity", "weather", "priority_score", "classification", "status"]].head(15), use_container_width=True)
+            with st.expander("View Synthetic Fleet Units & Optimal Assignments"):
+                st.dataframe(res_df.head(15), use_container_width=True)
+                st.dataframe(asg_df.head(15), use_container_width=True)
+
+    elif nav_option == "🔐 Change Credentials":
+        st.title("🔐 Account & Login Credentials")
+        st.write(f"Signed in as **{current_user.get('full_name', current_user['username'])}** (`{current_user['username']}` • role: `{current_user['role']}`). Update your username, password, or full name below.")
+
+        _, cc_col, _ = st.columns([0.5, 2.5, 0.5])
+        with cc_col:
+            with st.form("dashboard_change_creds_form"):
+                cur_pass = st.text_input("Current Password", type="password", placeholder="Verify your current password")
+                new_uname = st.text_input("Username", value=current_user.get("username", ""))
+                new_fname = st.text_input("Full Name", value=current_user.get("full_name", ""))
+                new_pass = st.text_input("New Password (optional — leave blank to keep current)", type="password", placeholder="Minimum 4 characters")
+                conf_pass = st.text_input("Confirm New Password", type="password", placeholder="Re-enter new password")
+                submit_dash_chg = st.form_submit_button("🔄 Save Updated Credentials", use_container_width=True, type="primary")
+
+                if submit_dash_chg:
+                    if not cur_pass:
+                        st.error("Please enter your current password.")
+                    elif new_pass and len(new_pass) < 4:
+                        st.error("New password must be at least 4 characters long.")
+                    elif new_pass and new_pass != conf_pass:
+                        st.error("New password and confirmation do not match.")
+                    else:
+                        ok, msg, updated_user = update_user_credentials(
+                            current_username=current_user["username"],
+                            current_password=cur_pass,
+                            new_username=new_uname or None,
+                            new_password=new_pass or None,
+                            full_name=new_fname or None,
+                        )
+                        if ok and updated_user:
+                            st.session_state["user"] = updated_user
+                            st.success(f"✅ {msg} Active username: `{updated_user['username']}`.")
+                        else:
+                            st.error(f"❌ {msg}")
 
 
 if __name__ == "__main__":

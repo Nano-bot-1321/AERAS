@@ -100,6 +100,37 @@ def set_supabase_client(client, url: str = "supabase://injected"):
     _SUPABASE_SIG = (url, "__injected__")
 
 
+def test_supabase_connection(supabase_url: str = None, supabase_key: str = None, activate: bool = False) -> dict:
+    """
+    Validate Supabase PostgREST credentials and verify required schema tables exist.
+    When activate=True and connection succeeds, sets process env vars and clears cached router.
+    """
+    url = (supabase_url or os.getenv("SUPABASE_URL", "")).strip()
+    key = (supabase_key or os.getenv("SUPABASE_KEY", "")).strip()
+    if not url or not key:
+        return {
+            "connected": False,
+            "errors": ["SUPABASE_URL and SUPABASE_KEY are required."],
+            "url": url,
+        }
+    try:
+        from database.supabase_adapter import SupabaseDataLayer
+        layer = SupabaseDataLayer(url=url, key=key)
+        status = layer.test_connection()
+        if status.get("connected") and activate:
+            os.environ["SUPABASE_URL"] = url
+            os.environ["SUPABASE_KEY"] = key
+            os.environ["DB_BACKEND"] = "supabase"
+            reset_db_backend_cache()
+        return status
+    except Exception as exc:
+        return {
+            "connected": False,
+            "errors": [str(exc)],
+            "url": url,
+        }
+
+
 def get_db_backend_info() -> dict:
     """Return telemetry describing the active database layer and PostgreSQL/Supabase capabilities."""
     backend = _resolve_backend()
@@ -561,6 +592,43 @@ def create_sos_alert(emergency_id, message, priority):
         conn.close()
 
 
+def batch_create_sos_alerts(items: list[dict]):
+    """Insert multiple SOS alerts inside a single database transaction."""
+    if not items:
+        return
+    backend = _resolve_backend()
+    if backend == "supabase":
+        return _get_supabase().batch_create_sos_alerts(items)
+
+    rows = [
+        {
+            "eid": a.get("emergency_id"),
+            "msg": str(a.get("message", "")),
+            "prio": str(a.get("priority", "Medium")),
+            "st": a.get("status", "ACTIVE"),
+        }
+        for a in items
+    ]
+    if backend == "postgresql":
+        from sqlalchemy import text
+        engine = _get_pg_engine()
+        with engine.begin() as conn:
+            conn.execute(text("""
+                INSERT INTO sos_alerts (emergency_id, message, priority, status)
+                VALUES (:eid, :msg, :prio, :st)
+            """), rows)
+        return
+
+    with _SQLITE_LOCK:
+        conn = get_connection()
+        conn.executemany("""
+            INSERT INTO sos_alerts (emergency_id, message, priority, status)
+            VALUES (?, ?, ?, ?)
+        """, [(r["eid"], r["msg"], r["prio"], r["st"]) for r in rows])
+        conn.commit()
+        conn.close()
+
+
 def get_sos_alerts(status="ACTIVE", limit=50):
     backend = _resolve_backend()
     if backend == "supabase":
@@ -764,6 +832,59 @@ def add_resource(name, resource_type, location, latitude, longitude, speed=40, c
         conn.commit()
         conn.close()
         return new_id
+
+
+def batch_add_resources(items: list[dict]) -> list[int]:
+    """Insert many fleet units inside a single database transaction."""
+    if not items:
+        return []
+    backend = _resolve_backend()
+    if backend == "supabase":
+        return _get_supabase().batch_add_resources(items)
+
+    rows = [
+        {
+            "rname": r.get("resource_name") or r.get("name"),
+            "name": r.get("name") or r.get("resource_name"),
+            "rtype": r.get("resource_type") or r.get("type"),
+            "type": r.get("type") or r.get("resource_type"),
+            "loc": r.get("location", "Base Station"),
+            "lat": float(r.get("latitude", 12.9250)),
+            "lon": float(r.get("longitude", 80.1000)),
+            "status": r.get("status", "AVAILABLE"),
+            "spd": float(r.get("speed", 40)),
+            "cap": int(r.get("capacity", 5)),
+        }
+        for r in items
+    ]
+
+    if backend == "postgresql":
+        from sqlalchemy import text
+        engine = _get_pg_engine()
+        ids = []
+        with engine.begin() as conn:
+            for r in rows:
+                rid = conn.execute(text("""
+                    INSERT INTO resources (resource_name, name, resource_type, type, location, latitude, longitude, status, speed, capacity)
+                    VALUES (:rname, :name, :rtype, :type, :loc, :lat, :lon, :status, :spd, :cap)
+                    RETURNING id
+                """), r).scalar()
+                ids.append(rid)
+        return ids
+
+    with _SQLITE_LOCK:
+        conn = get_connection()
+        cursor = conn.cursor()
+        ids = []
+        for r in rows:
+            cursor.execute("""
+                INSERT INTO resources (resource_name, name, resource_type, type, location, latitude, longitude, status, speed, capacity)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """, (r["rname"], r["name"], r["rtype"], r["type"], r["loc"], r["lat"], r["lon"], r["status"], r["spd"], r["cap"]))
+            ids.append(cursor.lastrowid)
+        conn.commit()
+        conn.close()
+        return ids
 
 
 def _haversine_km(lat1, lon1, lat2, lon2):
@@ -1202,6 +1323,79 @@ def get_all_users():
     rows = conn.execute("SELECT id, username, role, full_name, created_at FROM users ORDER BY id").fetchall()
     conn.close()
     return [dict(row) for row in rows]
+
+
+def update_user_credentials(
+    current_username: str,
+    current_password: str,
+    new_username: str = None,
+    new_password: str = None,
+    full_name: str = None,
+    expected_role: str = None,
+):
+    """Verify current credentials and update username, password, and/or full name across any backend."""
+    backend = _resolve_backend()
+    if backend == "supabase":
+        return _get_supabase().update_user_credentials(
+            current_username=current_username,
+            current_password=current_password,
+            new_username=new_username,
+            new_password=new_password,
+            full_name=full_name,
+            expected_role=expected_role,
+        )
+
+    user = authenticate_user(current_username, current_password)
+    if not user:
+        return False, "Current username or password is incorrect.", None
+    if expected_role and user.get("role") != expected_role.strip().lower():
+        return False, f"Account '{user['username']}' belongs to role '{user.get('role')}', not '{expected_role}'.", None
+
+    cur_uname = user["username"]
+    target_uname = (new_username or "").strip().lower()
+    if target_uname and target_uname != cur_uname:
+        if get_user_by_username(target_uname):
+            return False, f"Username '{target_uname}' is already taken.", None
+    else:
+        target_uname = cur_uname
+
+    new_hash = _hash_password(new_password) if new_password else None
+    new_fname = full_name.strip() if (full_name is not None and full_name.strip()) else user.get("full_name", "")
+
+    if target_uname == cur_uname and not new_hash and new_fname == user.get("full_name", ""):
+        return False, "Provide a new username, password, or full name to update.", None
+
+    if backend == "postgresql":
+        from sqlalchemy import text
+        engine = _get_pg_engine()
+        with engine.begin() as conn:
+            if new_hash:
+                conn.execute(
+                    text("UPDATE users SET username = :u, password_hash = :p, full_name = :f WHERE id = :id"),
+                    {"u": target_uname, "p": new_hash, "f": new_fname, "id": user["id"]},
+                )
+            else:
+                conn.execute(
+                    text("UPDATE users SET username = :u, full_name = :f WHERE id = :id"),
+                    {"u": target_uname, "f": new_fname, "id": user["id"]},
+                )
+        return True, "Credentials updated successfully.", get_user_by_username(target_uname)
+
+    with _SQLITE_LOCK:
+        conn = get_connection()
+        if new_hash:
+            conn.execute(
+                "UPDATE users SET username = ?, password_hash = ?, full_name = ? WHERE id = ?",
+                (target_uname, new_hash, new_fname, user["id"]),
+            )
+        else:
+            conn.execute(
+                "UPDATE users SET username = ?, full_name = ? WHERE id = ?",
+                (target_uname, new_fname, user["id"]),
+            )
+        conn.commit()
+        conn.close()
+    return True, "Credentials updated successfully.", get_user_by_username(target_uname)
 
 
 def seed_users():

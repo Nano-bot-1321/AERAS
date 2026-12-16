@@ -79,5 +79,8 @@ CREATE INDEX IF NOT EXISTS idx_assignments_resource_id
 CREATE INDEX IF NOT EXISTS idx_sos_alerts_status_created
     ON sos_alerts (status, created_at DESC);
 
+CREATE INDEX IF NOT EXISTS idx_sos_alerts_emergency_id
+    ON sos_alerts (emergency_id);
+
 CREATE INDEX IF NOT EXISTS idx_users_username
     ON users (username);

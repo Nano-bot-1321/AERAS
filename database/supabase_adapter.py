@@ -56,6 +56,25 @@ class SupabaseDataLayer:
         self.client.table("resources").select("id").limit(1).execute()
         return True
 
+    def test_connection(self) -> dict:
+        """Verify live Supabase PostgREST connectivity and required schema tables."""
+        tables = ("emergencies", "resources", "assignments", "sos_alerts", "users")
+        counts = {}
+        missing = []
+        for tbl in tables:
+            try:
+                res = self.client.table(tbl).select("id").limit(1).execute()
+                counts[tbl] = len(res.data or [])
+            except Exception as exc:
+                missing.append(f"{tbl}: {exc}")
+        return {
+            "connected": len(missing) == 0,
+            "url": self.url,
+            "tables_checked": list(tables),
+            "sample_counts": counts,
+            "errors": missing,
+        }
+
     def seed_resources(self):
         existing = self.client.table("resources").select("id").limit(1).execute()
         if existing.data:
@@ -204,6 +223,43 @@ class SupabaseDataLayer:
         }).execute()
         return res.data[0]["id"] if res.data else None
 
+    def batch_add_resources(self, items: list[dict]) -> list[int]:
+        """Insert many fleet units in a single batched Supabase PostgREST request."""
+        if not items:
+            return []
+        rows = [
+            {
+                "resource_name": r.get("resource_name") or r.get("name"),
+                "name": r.get("name") or r.get("resource_name"),
+                "resource_type": r.get("resource_type") or r.get("type"),
+                "type": r.get("type") or r.get("resource_type"),
+                "location": r.get("location", "Base Station"),
+                "latitude": float(r.get("latitude", 12.9250)),
+                "longitude": float(r.get("longitude", 80.1000)),
+                "status": r.get("status", "AVAILABLE"),
+                "speed": float(r.get("speed", 40)),
+                "capacity": int(r.get("capacity", 5)),
+            }
+            for r in items
+        ]
+        res = self.client.table("resources").insert(rows).execute()
+        return [row["id"] for row in (res.data or [])]
+
+    def batch_create_sos_alerts(self, items: list[dict]):
+        """Insert multiple SOS alerts in one Supabase PostgREST batch."""
+        if not items:
+            return
+        rows = [
+            {
+                "emergency_id": a.get("emergency_id"),
+                "message": str(a.get("message", "")),
+                "priority": str(a.get("priority", "Medium")),
+                "status": a.get("status", "ACTIVE"),
+            }
+            for a in items
+        ]
+        self.client.table("sos_alerts").insert(rows).execute()
+
     def save_assignments(self, emergency_id: int, assignments: list[dict]):
         records = []
         resource_ids = []
@@ -337,6 +393,43 @@ class SupabaseDataLayer:
     def get_all_users(self):
         res = self.client.table("users").select("id, username, role, full_name, created_at").order("id").execute()
         return [dict(r) for r in (res.data or [])]
+
+    def update_user_credentials(
+        self,
+        current_username: str,
+        current_password: str,
+        new_username: str = None,
+        new_password: str = None,
+        full_name: str = None,
+        expected_role: str = None,
+    ):
+        """Verify current credentials and update username, password, and/or full name."""
+        user = self.authenticate_user(current_username, current_password)
+        if not user:
+            return False, "Current username or password is incorrect.", None
+        if expected_role and user.get("role") != expected_role.strip().lower():
+            return False, f"Account '{user['username']}' belongs to role '{user.get('role')}', not '{expected_role}'.", None
+
+        updates = {}
+        cur_uname = user["username"]
+        target_uname = (new_username or "").strip().lower()
+        if target_uname and target_uname != cur_uname:
+            if self.get_user_by_username(target_uname):
+                return False, f"Username '{target_uname}' is already taken.", None
+            updates["username"] = target_uname
+
+        if new_password:
+            updates["password_hash"] = _hash_password(new_password)
+
+        if full_name is not None and full_name.strip():
+            updates["full_name"] = full_name.strip()
+
+        if not updates:
+            return False, "Provide a new username, password, or full name to update.", None
+
+        self.client.table("users").update(updates).eq("id", user["id"]).execute()
+        updated = self.get_user_by_username(updates.get("username", cur_uname))
+        return True, "Credentials updated successfully.", updated
 
     def seed_users(self):
         existing = self.client.table("users").select("id").limit(1).execute().data

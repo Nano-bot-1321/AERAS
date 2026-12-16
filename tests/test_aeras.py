@@ -1,3 +1,4 @@
+import os
 import sys
 import unittest
 import uuid
@@ -10,6 +11,7 @@ sys.path.insert(0, str(BASE_DIR))
 from database.db import (
     init_db,
     seed_resources,
+    reset_db_backend_cache,
     get_resources,
     get_available_resources,
     create_emergency,
@@ -32,8 +34,20 @@ class TestAERASSystem(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
+        cls._orig_db_backend = os.getenv("DB_BACKEND")
+        # Isolate general unit tests from overwriting live cloud Supabase records
+        os.environ["DB_BACKEND"] = "sqlite"
+        reset_db_backend_cache()
         init_db()
         seed_resources()
+
+    @classmethod
+    def tearDownClass(cls):
+        if cls._orig_db_backend is None:
+            os.environ.pop("DB_BACKEND", None)
+        else:
+            os.environ["DB_BACKEND"] = cls._orig_db_backend
+        reset_db_backend_cache()
 
     def setUp(self):
         reset_all_resources()
@@ -215,6 +229,28 @@ class TestAERASSystem(unittest.TestCase):
         })
         self.assertEqual(res_register.status_code, 200)
         self.assertEqual(res_register.json()["user"]["role"], "user")
+
+        # 4b. Role-guarded credential change for the registered user
+        wrong_role_chg = client.post("/auth/change-credentials", json={
+            "current_username": signup_name,
+            "current_password": "test-password",
+            "new_password": "new-password-123",
+            "expected_role": "admin",
+        })
+        self.assertEqual(wrong_role_chg.status_code, 400)
+
+        new_uname = f"updated-{uuid.uuid4().hex[:8]}"
+        ok_chg = client.post("/auth/change-credentials", json={
+            "current_username": signup_name,
+            "current_password": "test-password",
+            "new_username": new_uname,
+            "new_password": "new-password-123",
+            "expected_role": "user",
+        })
+        self.assertEqual(ok_chg.status_code, 200)
+        self.assertEqual(ok_chg.json()["user"]["username"], new_uname)
+        self.assertEqual(client.post("/auth/login", json={"username": new_uname, "password": "new-password-123"}).status_code, 200)
+        self.assertEqual(client.post("/auth/login", json={"username": new_uname, "password": "test-password"}).status_code, 401)
 
         # 5. AI Emergency Assistant Chat
         res_chat = client.post("/assistant/chat", json={"message": "how to stop severe bleeding?"})
@@ -557,6 +593,161 @@ class TestAERASSystem(unittest.TestCase):
                 os.environ["DB_BACKEND"] = orig_backend
             for ext in ("", "-wal", "-shm"):
                 Path(str(tmp_path) + ext).unlink(missing_ok=True)
+
+    def test_11_synthetic_dataset_and_supabase_seeding(self):
+        """Test synthetic dataset generation, CSV/JSON/SQL export, and batched Supabase seeding."""
+        import os
+        import tempfile
+        from pathlib import Path
+        from types import SimpleNamespace
+        from fastapi.testclient import TestClient
+        import database.db as db
+        from backend.main import app
+        from backend.dataset import (
+            generate_synthetic_dataset,
+            export_synthetic_dataset,
+            seed_synthetic_dataset_to_db,
+        )
+
+        # 1. Generate synthetic dataset in memory
+        ds = generate_synthetic_dataset(n_emergencies=40, n_resources=60, seed=2026)
+        self.assertEqual(len(ds["emergencies"]), 40)
+        self.assertEqual(len(ds["resources"]), 60)
+        self.assertEqual(len(ds["sos_alerts"]), 40)
+        self.assertGreater(len(ds["assignments"]), 40)
+        self.assertGreater(ds["summary"]["dispatched_emergencies"], 0)
+
+        # 2. Verify CSV, JSON, and Supabase SQL exports
+        with tempfile.TemporaryDirectory() as tmpdir:
+            orig_sql_path = None
+            import backend.dataset as dataset_mod
+            orig_sql_path = dataset_mod.SUPABASE_SEED_SQL_PATH
+            tmp_sql = Path(tmpdir) / "seed_supabase_synthetic.sql"
+            try:
+                dataset_mod.SUPABASE_SEED_SQL_PATH = tmp_sql
+                exported = export_synthetic_dataset(output_dir=tmpdir, n_emergencies=20, n_resources=35, seed=7)
+                for key in ("resources_csv", "emergencies_csv", "assignments_csv", "sos_alerts_csv", "dataset_json", "supabase_seed_sql"):
+                    self.assertTrue(Path(exported["files"][key]).exists(), f"Missing exported file {key}")
+                sql_txt = tmp_sql.read_text(encoding="utf-8")
+                self.assertIn("CREATE TABLE IF NOT EXISTS emergencies", sql_txt)
+                self.assertIn("INSERT INTO resources", sql_txt)
+                self.assertIn("INSERT INTO emergencies", sql_txt)
+            finally:
+                dataset_mod.SUPABASE_SEED_SQL_PATH = orig_sql_path
+
+        # 3. Verify seeding synthetic dataset cleanly into SupabaseDataLayer
+        class FakeTableQuery:
+            def __init__(self, store, seq, table_name):
+                self.store = store
+                self.seq = seq
+                self.table_name = table_name
+                self.op = "select"
+                self.payload = None
+                self.filters = []
+                self.in_filters = []
+                self.order_specs = []
+                self.limit_val = None
+
+            def select(self, *_args):
+                self.op = "select"
+                return self
+
+            def insert(self, rows):
+                self.op = "insert"
+                self.payload = rows if isinstance(rows, list) else [rows]
+                return self
+
+            def update(self, vals):
+                self.op = "update"
+                self.payload = dict(vals)
+                return self
+
+            def eq(self, col, val):
+                self.filters.append((col, val))
+                return self
+
+            def in_(self, col, vals):
+                self.in_filters.append((col, set(vals)))
+                return self
+
+            def order(self, col, desc=False):
+                self.order_specs.append((col, desc))
+                return self
+
+            def limit(self, n):
+                self.limit_val = n
+                return self
+
+            def _matches(self, row):
+                for col, val in self.filters:
+                    if row.get(col) != val:
+                        return False
+                for col, valset in self.in_filters:
+                    if row.get(col) not in valset:
+                        return False
+                return True
+
+            def execute(self):
+                rows = self.store.setdefault(self.table_name, [])
+                if self.op == "insert":
+                    inserted = []
+                    for r in self.payload:
+                        item = dict(r)
+                        self.seq[self.table_name] = self.seq.get(self.table_name, 0) + 1
+                        item["id"] = self.seq[self.table_name]
+                        rows.append(item)
+                        inserted.append(dict(item))
+                    return SimpleNamespace(data=inserted)
+                if self.op == "update":
+                    updated = []
+                    for r in rows:
+                        if self._matches(r):
+                            r.update(self.payload)
+                            updated.append(dict(r))
+                    return SimpleNamespace(data=updated)
+                matched = [dict(r) for r in rows if self._matches(r)]
+                if self.limit_val is not None:
+                    matched = matched[:self.limit_val]
+                return SimpleNamespace(data=matched)
+
+        class FakeSupabaseClient:
+            def __init__(self):
+                self.store = {"emergencies": [], "resources": [], "assignments": [], "sos_alerts": [], "users": []}
+                self.seq = {}
+
+            def table(self, name):
+                return FakeTableQuery(self.store, self.seq, name)
+
+        orig_backend = os.getenv("DB_BACKEND")
+        fake_sb = FakeSupabaseClient()
+        try:
+            os.environ["DB_BACKEND"] = "supabase"
+            db.set_supabase_client(fake_sb, url="https://demo.supabase.co")
+            conn_info = db._get_supabase().test_connection()
+            self.assertTrue(conn_info["connected"])
+
+            seeded = seed_synthetic_dataset_to_db(n_emergencies=20, n_resources=40, seed=101)
+            self.assertEqual(seeded["backend"], "supabase")
+            self.assertEqual(seeded["emergencies_inserted"], 20)
+            self.assertEqual(seeded["resources_inserted"], 40)
+            self.assertEqual(seeded["sos_alerts_inserted"], 20)
+            self.assertGreater(seeded["assignments_created"], 10)
+            self.assertEqual(len(fake_sb.store["emergencies"]), 20)
+            self.assertEqual(len(fake_sb.store["resources"]), 40)
+        finally:
+            if orig_backend is None:
+                os.environ.pop("DB_BACKEND", None)
+            else:
+                os.environ["DB_BACKEND"] = orig_backend
+            db.reset_db_backend_cache()
+
+        # 4. FastAPI /dataset/synthetic check
+        client = TestClient(app)
+        api_res = client.get("/dataset/synthetic?n_emergencies=15&n_resources=25")
+        self.assertEqual(api_res.status_code, 200)
+        payload = api_res.json()
+        self.assertEqual(len(payload["emergencies"]), 15)
+        self.assertEqual(len(payload["resources"]), 25)
 
 
 if __name__ == "__main__":

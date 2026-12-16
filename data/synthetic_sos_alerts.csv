@@ -1,0 +1,129 @@
+id,emergency_id,message,priority,status
+1,1,"Fire incident at Chennai, Tamil Nadu involving 18 victim(s), severity 5/5 (Critical, priority 100/100).",Critical,ACTIVE
+2,2,"Road Accident incident at Coimbatore, Tamil Nadu involving 15 victim(s), severity 2/5 (Critical, priority 88/100).",Critical,ACTIVE
+3,3,"Flood incident at Madurai, Tamil Nadu involving 9 victim(s), severity 4/5 (Critical, priority 86/100).",Critical,ACTIVE
+4,4,"Medical Emergency incident at Tiruchirappalli, Tamil Nadu involving 18 victim(s), severity 1/5 (Critical, priority 80/100).",Critical,ACTIVE
+5,5,"Building Collapse incident at Bengaluru, Karnataka involving 13 victim(s), severity 3/5 (High, priority 74/100).",High,ACTIVE
+6,6,"Chemical Leak incident at Mysuru, Karnataka involving 11 victim(s), severity 3/5 (Critical, priority 82/100).",Critical,ACTIVE
+7,7,"Cyclone incident at Hyderabad, Telangana involving 13 victim(s), severity 2/5 (Critical, priority 96/100).",Critical,ACTIVE
+8,8,"Industrial Accident incident at Visakhapatnam, Andhra Pradesh involving 10 victim(s), severity 1/5 (High, priority 67/100).",High,ACTIVE
+9,9,"Landslide incident at Kochi, Kerala involving 6 victim(s), severity 3/5 (Critical, priority 82/100).",Critical,ACTIVE
+10,10,"Earthquake incident at Thiruvananthapuram, Kerala involving 16 victim(s), severity 4/5 (Critical, priority 100/100).",Critical,ACTIVE
+11,11,"Fire incident at Mumbai, Maharashtra involving 15 victim(s), severity 1/5 (High, priority 77/100).",High,ACTIVE
+12,12,"Road Accident incident at Pune, Maharashtra involving 8 victim(s), severity 5/5 (Critical, priority 81/100).",Critical,ACTIVE
+13,13,"Flood incident at Nagpur, Maharashtra involving 14 victim(s), severity 3/5 (Critical, priority 87/100).",Critical,ACTIVE
+14,14,"Medical Emergency incident at Ahmedabad, Gujarat involving 12 victim(s), severity 2/5 (Critical, priority 85/100).",Critical,ACTIVE
+15,15,"Building Collapse incident at Surat, Gujarat involving 20 victim(s), severity 4/5 (Critical, priority 95/100).",Critical,ACTIVE
+16,16,"Chemical Leak incident at Panaji, Goa involving 17 victim(s), severity 4/5 (Critical, priority 100/100).",Critical,ACTIVE
+17,17,"Cyclone incident at New Delhi, Delhi involving 19 victim(s), severity 2/5 (High, priority 75/100).",High,ACTIVE
+18,18,"Industrial Accident incident at Jaipur, Rajasthan involving 12 victim(s), severity 2/5 (High, priority 79/100).",High,ACTIVE
+19,19,"Landslide incident at Lucknow, Uttar Pradesh involving 9 victim(s), severity 1/5 (Medium, priority 54/100).",Medium,ACKNOWLEDGED
+20,20,"Earthquake incident at Kanpur, Uttar Pradesh involving 9 victim(s), severity 1/5 (High, priority 76/100).",High,ACTIVE
+21,21,"Fire incident at Varanasi, Uttar Pradesh involving 3 victim(s), severity 4/5 (Critical, priority 85/100).",Critical,ACTIVE
+22,22,"Road Accident incident at Chandigarh, Punjab involving 10 victim(s), severity 4/5 (High, priority 76/100).",High,ACTIVE
+23,23,"Flood incident at Dehradun, Uttarakhand involving 1 victim(s), severity 1/5 (Low, priority 33/100).",Low,ACKNOWLEDGED
+24,24,"Medical Emergency incident at Srinagar, Jammu & Kashmir involving 14 victim(s), severity 4/5 (Critical, priority 100/100).",Critical,ACTIVE
+25,25,"Building Collapse incident at Bhopal, Madhya Pradesh involving 1 victim(s), severity 4/5 (High, priority 66/100).",High,ACTIVE
+26,26,"Chemical Leak incident at Indore, Madhya Pradesh involving 7 victim(s), severity 3/5 (High, priority 66/100).",High,ACTIVE
+27,27,"Cyclone incident at Raipur, Chhattisgarh involving 7 victim(s), severity 2/5 (Medium, priority 58/100).",Medium,ACKNOWLEDGED
+28,28,"Industrial Accident incident at Patna, Bihar involving 20 victim(s), severity 2/5 (High, priority 70/100).",High,ACTIVE
+29,29,"Landslide incident at Ranchi, Jharkhand involving 6 victim(s), severity 5/5 (Critical, priority 100/100).",Critical,ACTIVE
+30,30,"Earthquake incident at Kolkata, West Bengal involving 15 victim(s), severity 5/5 (Critical, priority 100/100).",Critical,ACTIVE
+31,31,"Fire incident at Bhubaneswar, Odisha involving 10 victim(s), severity 4/5 (Critical, priority 91/100).",Critical,ACTIVE
+32,32,"Road Accident incident at Guwahati, Assam involving 6 victim(s), severity 1/5 (Critical, priority 80/100).",Critical,ACTIVE
+33,33,"Flood incident at Chennai, Tamil Nadu involving 16 victim(s), severity 3/5 (Critical, priority 80/100).",Critical,ACTIVE
+34,34,"Medical Emergency incident at Coimbatore, Tamil Nadu involving 2 victim(s), severity 2/5 (High, priority 66/100).",High,ACTIVE
+35,35,"Building Collapse incident at Madurai, Tamil Nadu involving 1 victim(s), severity 5/5 (Critical, priority 97/100).",Critical,ACTIVE
+36,36,"Chemical Leak incident at Tiruchirappalli, Tamil Nadu involving 3 victim(s), severity 2/5 (Medium, priority 53/100).",Medium,ACKNOWLEDGED
+37,37,"Cyclone incident at Bengaluru, Karnataka involving 8 victim(s), severity 1/5 (Medium, priority 49/100).",Medium,ACKNOWLEDGED
+38,38,"Industrial Accident incident at Mysuru, Karnataka involving 5 victim(s), severity 5/5 (Critical, priority 80/100).",Critical,ACTIVE
+39,39,"Landslide incident at Hyderabad, Telangana involving 2 victim(s), severity 3/5 (High, priority 68/100).",High,ACTIVE
+40,40,"Earthquake incident at Visakhapatnam, Andhra Pradesh involving 13 victim(s), severity 4/5 (Critical, priority 100/100).",Critical,ACTIVE
+41,41,"Fire incident at Kochi, Kerala involving 9 victim(s), severity 5/5 (Critical, priority 88/100).",Critical,ACTIVE
+42,42,"Road Accident incident at Thiruvananthapuram, Kerala involving 20 victim(s), severity 5/5 (Critical, priority 100/100).",Critical,ACTIVE
+43,43,"Flood incident at Mumbai, Maharashtra involving 7 victim(s), severity 1/5 (Medium, priority 42/100).",Medium,ACKNOWLEDGED
+44,44,"Medical Emergency incident at Pune, Maharashtra involving 17 victim(s), severity 2/5 (High, priority 73/100).",High,ACTIVE
+45,45,"Building Collapse incident at Nagpur, Maharashtra involving 3 victim(s), severity 3/5 (High, priority 72/100).",High,ACTIVE
+46,46,"Chemical Leak incident at Ahmedabad, Gujarat involving 17 victim(s), severity 3/5 (Critical, priority 98/100).",Critical,ACTIVE
+47,47,"Cyclone incident at Surat, Gujarat involving 10 victim(s), severity 3/5 (Critical, priority 81/100).",Critical,ACTIVE
+48,48,"Industrial Accident incident at Panaji, Goa involving 15 victim(s), severity 3/5 (Critical, priority 87/100).",Critical,ACTIVE
+49,49,"Landslide incident at New Delhi, Delhi involving 1 victim(s), severity 3/5 (High, priority 67/100).",High,ACTIVE
+50,50,"Earthquake incident at Jaipur, Rajasthan involving 8 victim(s), severity 4/5 (Critical, priority 98/100).",Critical,ACTIVE
+51,51,"Fire incident at Lucknow, Uttar Pradesh involving 17 victim(s), severity 4/5 (Critical, priority 96/100).",Critical,ACTIVE
+52,52,"Road Accident incident at Kanpur, Uttar Pradesh involving 13 victim(s), severity 1/5 (Medium, priority 50/100).",Medium,ACKNOWLEDGED
+53,53,"Flood incident at Varanasi, Uttar Pradesh involving 19 victim(s), severity 3/5 (Critical, priority 97/100).",Critical,ACTIVE
+54,54,"Medical Emergency incident at Chandigarh, Punjab involving 17 victim(s), severity 4/5 (Critical, priority 100/100).",Critical,ACTIVE
+55,55,"Building Collapse incident at Dehradun, Uttarakhand involving 7 victim(s), severity 2/5 (High, priority 67/100).",High,ACTIVE
+56,56,"Chemical Leak incident at Srinagar, Jammu & Kashmir involving 1 victim(s), severity 3/5 (Critical, priority 85/100).",Critical,ACTIVE
+57,57,"Cyclone incident at Bhopal, Madhya Pradesh involving 12 victim(s), severity 5/5 (Critical, priority 100/100).",Critical,ACTIVE
+58,58,"Industrial Accident incident at Indore, Madhya Pradesh involving 18 victim(s), severity 3/5 (Critical, priority 95/100).",Critical,ACTIVE
+59,59,"Landslide incident at Raipur, Chhattisgarh involving 1 victim(s), severity 4/5 (Critical, priority 83/100).",Critical,ACTIVE
+60,60,"Earthquake incident at Patna, Bihar involving 6 victim(s), severity 4/5 (Critical, priority 100/100).",Critical,ACTIVE
+61,61,"Fire incident at Ranchi, Jharkhand involving 8 victim(s), severity 1/5 (High, priority 63/100).",High,ACTIVE
+62,62,"Road Accident incident at Kolkata, West Bengal involving 16 victim(s), severity 5/5 (Critical, priority 100/100).",Critical,ACTIVE
+63,63,"Flood incident at Bhubaneswar, Odisha involving 6 victim(s), severity 2/5 (High, priority 65/100).",High,ACTIVE
+64,64,"Medical Emergency incident at Guwahati, Assam involving 5 victim(s), severity 2/5 (High, priority 78/100).",High,ACTIVE
+65,65,"Building Collapse incident at Chennai, Tamil Nadu involving 17 victim(s), severity 1/5 (Critical, priority 88/100).",Critical,ACTIVE
+66,66,"Chemical Leak incident at Coimbatore, Tamil Nadu involving 9 victim(s), severity 5/5 (Critical, priority 100/100).",Critical,ACTIVE
+67,67,"Cyclone incident at Madurai, Tamil Nadu involving 20 victim(s), severity 4/5 (Critical, priority 95/100).",Critical,ACTIVE
+68,68,"Industrial Accident incident at Tiruchirappalli, Tamil Nadu involving 8 victim(s), severity 5/5 (Critical, priority 100/100).",Critical,ACTIVE
+69,69,"Landslide incident at Bengaluru, Karnataka involving 4 victim(s), severity 4/5 (Critical, priority 93/100).",Critical,ACTIVE
+70,70,"Earthquake incident at Mysuru, Karnataka involving 14 victim(s), severity 4/5 (Critical, priority 86/100).",Critical,ACTIVE
+71,71,"Fire incident at Hyderabad, Telangana involving 18 victim(s), severity 3/5 (Critical, priority 88/100).",Critical,ACTIVE
+72,72,"Road Accident incident at Visakhapatnam, Andhra Pradesh involving 5 victim(s), severity 5/5 (Critical, priority 94/100).",Critical,ACTIVE
+73,73,"Flood incident at Kochi, Kerala involving 15 victim(s), severity 1/5 (High, priority 69/100).",High,ACTIVE
+74,74,"Medical Emergency incident at Thiruvananthapuram, Kerala involving 17 victim(s), severity 5/5 (Critical, priority 100/100).",Critical,ACTIVE
+75,75,"Building Collapse incident at Mumbai, Maharashtra involving 7 victim(s), severity 3/5 (Critical, priority 88/100).",Critical,ACTIVE
+76,76,"Chemical Leak incident at Pune, Maharashtra involving 2 victim(s), severity 5/5 (Critical, priority 96/100).",Critical,ACTIVE
+77,77,"Cyclone incident at Nagpur, Maharashtra involving 20 victim(s), severity 1/5 (Critical, priority 88/100).",Critical,ACTIVE
+78,78,"Industrial Accident incident at Ahmedabad, Gujarat involving 12 victim(s), severity 1/5 (Medium, priority 57/100).",Medium,ACKNOWLEDGED
+79,79,"Landslide incident at Surat, Gujarat involving 20 victim(s), severity 2/5 (Critical, priority 85/100).",Critical,ACTIVE
+80,80,"Earthquake incident at Panaji, Goa involving 19 victim(s), severity 1/5 (Critical, priority 80/100).",Critical,ACTIVE
+81,81,"Fire incident at New Delhi, Delhi involving 14 victim(s), severity 5/5 (Critical, priority 100/100).",Critical,ACTIVE
+82,82,"Road Accident incident at Jaipur, Rajasthan involving 17 victim(s), severity 3/5 (Critical, priority 81/100).",Critical,ACTIVE
+83,83,"Flood incident at Lucknow, Uttar Pradesh involving 14 victim(s), severity 3/5 (High, priority 76/100).",High,ACTIVE
+84,84,"Medical Emergency incident at Kanpur, Uttar Pradesh involving 5 victim(s), severity 5/5 (Critical, priority 98/100).",Critical,ACTIVE
+85,85,"Building Collapse incident at Varanasi, Uttar Pradesh involving 10 victim(s), severity 3/5 (High, priority 77/100).",High,ACTIVE
+86,86,"Chemical Leak incident at Chandigarh, Punjab involving 17 victim(s), severity 4/5 (Critical, priority 92/100).",Critical,ACTIVE
+87,87,"Cyclone incident at Dehradun, Uttarakhand involving 13 victim(s), severity 5/5 (Critical, priority 98/100).",Critical,ACTIVE
+88,88,"Industrial Accident incident at Srinagar, Jammu & Kashmir involving 18 victim(s), severity 1/5 (High, priority 78/100).",High,ACTIVE
+89,89,"Landslide incident at Bhopal, Madhya Pradesh involving 19 victim(s), severity 1/5 (Medium, priority 56/100).",Medium,ACKNOWLEDGED
+90,90,"Earthquake incident at Indore, Madhya Pradesh involving 6 victim(s), severity 5/5 (Critical, priority 83/100).",Critical,ACTIVE
+91,91,"Fire incident at Raipur, Chhattisgarh involving 8 victim(s), severity 1/5 (Medium, priority 57/100).",Medium,ACKNOWLEDGED
+92,92,"Road Accident incident at Patna, Bihar involving 7 victim(s), severity 1/5 (Medium, priority 41/100).",Medium,ACKNOWLEDGED
+93,93,"Flood incident at Ranchi, Jharkhand involving 9 victim(s), severity 3/5 (High, priority 72/100).",High,ACTIVE
+94,94,"Medical Emergency incident at Kolkata, West Bengal involving 17 victim(s), severity 1/5 (High, priority 67/100).",High,ACTIVE
+95,95,"Building Collapse incident at Bhubaneswar, Odisha involving 1 victim(s), severity 1/5 (Medium, priority 43/100).",Medium,ACKNOWLEDGED
+96,96,"Chemical Leak incident at Guwahati, Assam involving 12 victim(s), severity 3/5 (Critical, priority 85/100).",Critical,ACTIVE
+97,97,"Cyclone incident at Chennai, Tamil Nadu involving 1 victim(s), severity 2/5 (Medium, priority 59/100).",Medium,ACKNOWLEDGED
+98,98,"Industrial Accident incident at Coimbatore, Tamil Nadu involving 13 victim(s), severity 1/5 (Medium, priority 47/100).",Medium,ACKNOWLEDGED
+99,99,"Landslide incident at Madurai, Tamil Nadu involving 5 victim(s), severity 3/5 (High, priority 63/100).",High,ACTIVE
+100,100,"Earthquake incident at Tiruchirappalli, Tamil Nadu involving 1 victim(s), severity 3/5 (Critical, priority 88/100).",Critical,ACTIVE
+101,101,"Fire incident at Bengaluru, Karnataka involving 3 victim(s), severity 5/5 (Critical, priority 83/100).",Critical,ACTIVE
+102,102,"Road Accident incident at Mysuru, Karnataka involving 20 victim(s), severity 1/5 (High, priority 62/100).",High,ACTIVE
+103,103,"Flood incident at Hyderabad, Telangana involving 18 victim(s), severity 5/5 (Critical, priority 100/100).",Critical,ACTIVE
+104,104,"Medical Emergency incident at Visakhapatnam, Andhra Pradesh involving 5 victim(s), severity 2/5 (High, priority 62/100).",High,ACTIVE
+105,105,"Building Collapse incident at Kochi, Kerala involving 10 victim(s), severity 2/5 (High, priority 65/100).",High,ACTIVE
+106,106,"Chemical Leak incident at Thiruvananthapuram, Kerala involving 8 victim(s), severity 4/5 (Critical, priority 89/100).",Critical,ACTIVE
+107,107,"Cyclone incident at Mumbai, Maharashtra involving 10 victim(s), severity 2/5 (High, priority 66/100).",High,ACTIVE
+108,108,"Industrial Accident incident at Pune, Maharashtra involving 16 victim(s), severity 2/5 (Critical, priority 88/100).",Critical,ACTIVE
+109,109,"Landslide incident at Nagpur, Maharashtra involving 3 victim(s), severity 5/5 (Critical, priority 95/100).",Critical,ACTIVE
+110,110,"Earthquake incident at Ahmedabad, Gujarat involving 17 victim(s), severity 5/5 (Critical, priority 100/100).",Critical,ACTIVE
+111,111,"Fire incident at Surat, Gujarat involving 8 victim(s), severity 3/5 (Critical, priority 100/100).",Critical,ACTIVE
+112,112,"Road Accident incident at Panaji, Goa involving 19 victim(s), severity 5/5 (Critical, priority 100/100).",Critical,ACTIVE
+113,113,"Flood incident at New Delhi, Delhi involving 4 victim(s), severity 5/5 (Critical, priority 100/100).",Critical,ACTIVE
+114,114,"Medical Emergency incident at Jaipur, Rajasthan involving 5 victim(s), severity 5/5 (Critical, priority 97/100).",Critical,ACTIVE
+115,115,"Building Collapse incident at Lucknow, Uttar Pradesh involving 16 victim(s), severity 1/5 (Critical, priority 87/100).",Critical,ACTIVE
+116,116,"Chemical Leak incident at Kanpur, Uttar Pradesh involving 9 victim(s), severity 2/5 (Medium, priority 57/100).",Medium,ACKNOWLEDGED
+117,117,"Cyclone incident at Varanasi, Uttar Pradesh involving 3 victim(s), severity 4/5 (Critical, priority 89/100).",Critical,ACTIVE
+118,118,"Industrial Accident incident at Chandigarh, Punjab involving 10 victim(s), severity 3/5 (Critical, priority 85/100).",Critical,ACTIVE
+119,119,"Landslide incident at Dehradun, Uttarakhand involving 20 victim(s), severity 2/5 (High, priority 76/100).",High,ACTIVE
+120,120,"Earthquake incident at Srinagar, Jammu & Kashmir involving 7 victim(s), severity 2/5 (Medium, priority 56/100).",Medium,ACKNOWLEDGED
+121,121,"Fire incident at Bhopal, Madhya Pradesh involving 3 victim(s), severity 1/5 (High, priority 69/100).",High,ACTIVE
+122,122,"Road Accident incident at Indore, Madhya Pradesh involving 1 victim(s), severity 5/5 (Critical, priority 100/100).",Critical,ACTIVE
+123,123,"Flood incident at Raipur, Chhattisgarh involving 10 victim(s), severity 2/5 (High, priority 76/100).",High,ACTIVE
+124,124,"Medical Emergency incident at Patna, Bihar involving 10 victim(s), severity 1/5 (Critical, priority 86/100).",Critical,ACTIVE
+125,125,"Building Collapse incident at Ranchi, Jharkhand involving 7 victim(s), severity 1/5 (Medium, priority 41/100).",Medium,ACKNOWLEDGED
+126,126,"Chemical Leak incident at Kolkata, West Bengal involving 18 victim(s), severity 3/5 (Critical, priority 92/100).",Critical,ACTIVE
+127,127,"Cyclone incident at Bhubaneswar, Odisha involving 7 victim(s), severity 1/5 (Medium, priority 56/100).",Medium,ACKNOWLEDGED
+128,128,"Industrial Accident incident at Guwahati, Assam involving 6 victim(s), severity 3/5 (High, priority 71/100).",High,ACTIVE

@@ -23,12 +23,14 @@ from database.db import (
     get_db_backend_info,
     authenticate_user,
     create_user,
-    get_user_by_username
+    get_user_by_username,
+    update_user_credentials
 )
 from backend.priority import calculate_priority
 from backend.llm import analyze_emergency, detect_required_resources
 from backend.allocation import allocate_resources, allocate_concurrent_emergencies
 from backend.benchmark import run_full_benchmark_and_calibration
+from backend.dataset import generate_synthetic_dataset, seed_synthetic_dataset_to_db
 from backend.auth import create_access_token, verify_token
 from backend.assistant import chat_with_assistant
 from backend.location import (
@@ -74,6 +76,15 @@ class RegisterRequest(BaseModel):
     password: str
     role: str = "user"
     full_name: str = ""
+
+
+class ChangeCredentialsRequest(BaseModel):
+    current_username: str
+    current_password: str
+    new_username: Optional[str] = None
+    new_password: Optional[str] = None
+    full_name: Optional[str] = None
+    expected_role: Optional[str] = None
 
 
 class ChatRequest(BaseModel):
@@ -177,6 +188,27 @@ def register(data: RegisterRequest):
         "message": "User registered successfully",
         "access_token": token,
         "user": new_user
+    }
+
+
+@app.post("/auth/change-credentials")
+def change_credentials(data: ChangeCredentialsRequest):
+    ok, msg, updated = update_user_credentials(
+        current_username=data.current_username,
+        current_password=data.current_password,
+        new_username=data.new_username,
+        new_password=data.new_password,
+        full_name=data.full_name,
+        expected_role=data.expected_role,
+    )
+    if not ok or not updated:
+        raise HTTPException(status_code=400, detail=msg)
+    token = create_access_token(updated)
+    return {
+        "success": True,
+        "message": msg,
+        "access_token": token,
+        "user": updated,
     }
 
 
@@ -402,3 +434,31 @@ def system_db_info():
 def system_benchmark():
     """Run solver calibration and 100-concurrent-emergency <500ms SLA benchmark."""
     return run_full_benchmark_and_calibration()
+
+
+@app.get("/dataset/synthetic")
+def api_get_synthetic_dataset(
+    n_emergencies: int = Query(default=100, ge=1, le=500),
+    n_resources: int = Query(default=150, ge=1, le=1000),
+    seed: int = 2026,
+):
+    """Generate and return a structured AERAS synthetic dataset (fleet, emergencies, assignments, SOS alerts)."""
+    return generate_synthetic_dataset(
+        n_emergencies=n_emergencies,
+        n_resources=n_resources,
+        seed=seed,
+    )
+
+
+@app.post("/dataset/seed")
+def api_seed_synthetic_dataset(
+    n_emergencies: int = Query(default=30, ge=1, le=200),
+    n_resources: int = Query(default=60, ge=1, le=400),
+    seed: int = 2026,
+):
+    """Seed the active database (Supabase / PostgreSQL / SQLite) with synthetic fleet, emergencies & dispatches."""
+    return seed_synthetic_dataset_to_db(
+        n_emergencies=n_emergencies,
+        n_resources=n_resources,
+        seed=seed,
+    )
