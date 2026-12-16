@@ -1,3 +1,4 @@
+import os
 import streamlit as st
 import folium
 from streamlit_folium import st_folium
@@ -1082,43 +1083,46 @@ def render_login_screen():
                 new_user = st.text_input("Choose Username")
                 new_full = st.text_input("Full Name")
                 new_pass = st.text_input("Choose Password", type="password")
-                new_role = st.selectbox("Role", ["user", "admin"], help="Select 'admin' for dispatchers or 'user' for citizens")
                 submit_reg = st.form_submit_button("Register Account", use_container_width=True)
 
                 if submit_reg:
                     if not new_user or not new_pass:
                         st.error("Username and password are required.")
                     else:
-                        uid = create_user(new_user, new_pass, new_role, new_full or new_user)
+                        uid = create_user(new_user, new_pass, "user", new_full or new_user)
                         if uid:
                             st.success("Account created successfully! You can now sign in.")
                         else:
                             st.error("Username already taken. Please choose another.")
 
     with c2:
-        st.markdown("### ⚡ Quick Demo Access")
-        st.info("Select one of the pre-configured credentials below for one-click access:")
+        public_deployment = os.getenv("AERAS_PUBLIC_DEPLOYMENT", "").lower() == "true"
+        if public_deployment:
+            st.info("Register an account to access the citizen portal. Dispatcher accounts are provisioned separately.")
+        else:
+            st.markdown("### ⚡ Quick Demo Access")
+            st.info("Select one of the pre-configured credentials below for one-click access:")
 
-        if st.button("👑 One-Click Login as Administrator (Dispatcher)", use_container_width=True):
-            user = authenticate_user("admin", "admin123")
-            if user:
-                st.session_state["authenticated"] = True
-                st.session_state["user"] = user
-                st.rerun()
+            if st.button("👑 One-Click Login as Administrator (Dispatcher)", use_container_width=True):
+                user = authenticate_user("admin", "admin123")
+                if user:
+                    st.session_state["authenticated"] = True
+                    st.session_state["user"] = user
+                    st.rerun()
 
-        if st.button("👤 One-Click Login as Citizen / User", use_container_width=True):
-            user = authenticate_user("user", "user123")
-            if user:
-                st.session_state["authenticated"] = True
-                st.session_state["user"] = user
-                st.rerun()
+            if st.button("👤 One-Click Login as Citizen / User", use_container_width=True):
+                user = authenticate_user("user", "user123")
+                if user:
+                    st.session_state["authenticated"] = True
+                    st.session_state["user"] = user
+                    st.rerun()
 
-        st.markdown("---")
-        st.markdown("""
-        **Default Demo Credentials:**
-        * **Administrator**: `admin` / `admin123` *(Full Command & Fleet Control)*
-        * **Citizen / Field User**: `user` / `user123` *(SOS Reporting & AI Assistant)*
-        """)
+            st.markdown("---")
+            st.markdown("""
+            **Default Demo Credentials:**
+            * **Administrator**: `admin` / `admin123` *(Full Command & Fleet Control)*
+            * **Citizen / Field User**: `user` / `user123` *(SOS Reporting & AI Assistant)*
+            """)
 
 
 def render_command_center_hub(all_emergencies, all_resources, all_assignments, stats):

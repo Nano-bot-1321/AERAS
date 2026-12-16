@@ -165,7 +165,7 @@ def register(data: RegisterRequest):
     user_id = create_user(
         username=data.username,
         password=data.password,
-        role=data.role,
+        role="user",
         full_name=data.full_name
     )
     if not user_id:

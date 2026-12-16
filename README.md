@@ -55,8 +55,8 @@ AERAS is an AI-powered emergency management and dispatch system designed to prio
 
 | Role | Username | Password | Access Privileges |
 | :--- | :--- | :--- | :--- |
-| **Administrator** | `admin` | `admin123` | Full Command: Situational Map, Fleet Dispatch, Reallocate, Resolve, Diagnostics, Analytics |
-| **Citizen / User** | `user` | `user123` | Citizen Portal: Report SOS, AI First-Aid Assistant, Track My Emergencies, Safety Guide |
+| **Administrator (local demo only)** | `admin` | `admin123` | Full Command: Situational Map, Fleet Dispatch, Reallocate, Resolve, Diagnostics, Analytics |
+| **Citizen / User (local demo only)** | `user` | `user123` | Citizen Portal: Report SOS, AI First-Aid Assistant, Track My Emergencies, Safety Guide |
 
 
 ---
@@ -141,6 +141,14 @@ python app.py 2
 # Run Test Suite
 python app.py 3
 ```
+
+### 4. Deploying on Render
+
+The repository includes a Render Blueprint in [`render.yaml`](./render.yaml). In Render, choose **New → Blueprint**, connect this GitHub repository, and apply the Blueprint. It creates the Streamlit dashboard and a PostgreSQL database. The dashboard uses the database and application logic directly; the FastAPI API is not exposed by this demo Blueprint.
+
+The Blueprint uses the mock LLM mode and free plans where available. Render will prompt you for `AERAS_ADMIN_PASSWORD`; use a strong unique password. Free services may sleep when idle, and database plan availability or limits can change. Review Render's plan and billing details before applying it. Add `GEMINI_API_KEY` as a secret environment variable only if you switch `LLM_MODE` to `gemini`.
+
+This deployment is for demos, not real emergency operations. Public registration creates citizen accounts only; the API is intentionally not exposed by this Blueprint. Do not use this app for real dispatch without a security review and operational hardening.
 
 ---
 

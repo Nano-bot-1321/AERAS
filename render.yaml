@@ -1,0 +1,28 @@
+services:
+  - type: web
+    name: aeras-dashboard
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: streamlit run frontend/dashboard.py --server.address 0.0.0.0 --server.port $PORT --server.headless true
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.11
+      - key: DATABASE_URL
+        fromDatabase:
+          name: aeras-db
+          property: connectionString
+      - key: LLM_MODE
+        value: mock
+
+
+      - key: AERAS_PUBLIC_DEPLOYMENT
+        value: "true"
+      - key: AERAS_ADMIN_PASSWORD
+        sync: false
+
+databases:
+  - name: aeras-db
+    databaseName: aeras
+    user: aeras
+    plan: free

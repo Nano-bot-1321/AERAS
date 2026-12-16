@@ -1,5 +1,6 @@
 import sys
 import unittest
+import uuid
 from pathlib import Path
 
 # Add project root to sys.path
@@ -204,6 +205,16 @@ class TestAERASSystem(unittest.TestCase):
         res_me = client.get("/auth/me", headers={"Authorization": f"Bearer {admin_token}"})
         self.assertEqual(res_me.status_code, 200)
         self.assertEqual(res_me.json()["username"], "admin")
+
+        signup_name = f"role-test-{uuid.uuid4().hex}"
+        res_register = client.post("/auth/register", json={
+            "username": signup_name,
+            "password": "test-password",
+            "role": "admin",
+            "full_name": "Role Test"
+        })
+        self.assertEqual(res_register.status_code, 200)
+        self.assertEqual(res_register.json()["user"]["role"], "user")
 
         # 5. AI Emergency Assistant Chat
         res_chat = client.post("/assistant/chat", json={"message": "how to stop severe bleeding?"})

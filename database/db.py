@@ -1210,6 +1210,13 @@ def seed_users():
     if backend == "supabase":
         return _get_supabase().seed_users()
 
+    public_deployment = os.getenv("AERAS_PUBLIC_DEPLOYMENT", "").lower() == "true"
+    admin_password = os.getenv("AERAS_ADMIN_PASSWORD", "")
+    if public_deployment and not admin_password:
+        raise ValueError("AERAS_ADMIN_PASSWORD must be configured for a public deployment.")
+    if not admin_password:
+        admin_password = "admin123"
+
     if backend == "postgresql":
         from sqlalchemy import text
         engine = _get_pg_engine()
@@ -1223,13 +1230,14 @@ def seed_users():
     if count == 0:
         create_user(
             username="admin",
-            password="admin123",
+            password=admin_password,
             role="admin",
             full_name="Command Dispatcher (Admin)"
         )
-        create_user(
-            username="user",
-            password="user123",
-            role="user",
-            full_name="Citizen / Field Responder"
-        )
+        if not public_deployment:
+            create_user(
+                username="user",
+                password="user123",
+                role="user",
+                full_name="Citizen / Field Responder"
+            )

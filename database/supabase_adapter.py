@@ -341,5 +341,15 @@ class SupabaseDataLayer:
     def seed_users(self):
         existing = self.client.table("users").select("id").limit(1).execute().data
         if not existing:
-            self.create_user("admin", "admin123", role="admin", full_name="Command Dispatcher (Admin)")
-            self.create_user("user", "user123", role="user", full_name="Citizen / Field Responder")
+            public_deployment = os.getenv("AERAS_PUBLIC_DEPLOYMENT", "").lower() == "true"
+            admin_password = os.getenv("AERAS_ADMIN_PASSWORD", "")
+            if public_deployment and not admin_password:
+                raise ValueError("AERAS_ADMIN_PASSWORD must be configured for a public deployment.")
+            self.create_user(
+                "admin",
+                admin_password or "admin123",
+                role="admin",
+                full_name="Command Dispatcher (Admin)"
+            )
+            if not public_deployment:
+                self.create_user("user", "user123", role="user", full_name="Citizen / Field Responder")
